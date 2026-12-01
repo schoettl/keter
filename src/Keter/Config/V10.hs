@@ -184,25 +184,46 @@ instance ParseYamlFile KeterConfig where
             Just _ -> current o
             Nothing -> old o <|> current o
       where
-        old o = (toCurrent :: V04.KeterConfig -> KeterConfig) <$> parseYamlFile basedir (Object o)
-        current o = KeterConfig
-            <$> lookupBase basedir o "root"
-            <*> o .:? "port-manager" .!= V04.defaultPortSettings
-            <*> fmap (fromMaybe (kconfigListeners defaultKeterConfig)) (lookupBaseMaybe basedir o "listeners")
-            <*> o .:? "setuid"
-            <*> return V.empty
-            <*> o .:? "ip-from-header" .!= False
-            <*> o .:? "external-http-port" .!= 80
-            <*> o .:? "external-https-port" .!= 443
-            <*> o .:? "env" .!= Map.empty
-            <*> o .:? "connection-time-bound" .!= V04.fiveMinutes
-            <*> o .:? "cli-port"
-            <*> o .:? "unknown-host-response-file"
-            <*> o .:? "missing-host-response-file"
-            <*> o .:? "proxy-exception-response-file"
-            <*> o .:? "rotate-logs" .!= True
-            <*> o .:? "healthcheck-path"
-            <*> o .:? "graceful-drain-micros"
+        old o = do
+            previous <- parseYamlFile basedir (Object o)
+            return $ (toCurrent :: V04.KeterConfig -> KeterConfig) previous
+        current o = do
+            root <- lookupBase basedir o "root"
+            portPool <- o .:? "port-manager" .!= V04.defaultPortSettings
+            mlisteners <- lookupBaseMaybe basedir o "listeners"
+            let listeners = fromMaybe (kconfigListeners defaultKeterConfig) mlisteners
+            setuid <- o .:? "setuid"
+            ipFromHeader <- o .:? "ip-from-header" .!= False
+            externalHttpPort <- o .:? "external-http-port" .!= 80
+            externalHttpsPort <- o .:? "external-https-port" .!= 443
+            env <- o .:? "env" .!= Map.empty
+            connectionTimeBound <- o .:? "connection-time-bound" .!= V04.fiveMinutes
+            cliPort <- o .:? "cli-port"
+            unknownHostResponse <- o .:? "unknown-host-response-file"
+            missingHostResponse <- o .:? "missing-host-response-file"
+            proxyException <- o .:? "proxy-exception-response-file"
+            rotateLogs <- o .:? "rotate-logs" .!= True
+            healthcheckPath <- o .:? "healthcheck-path"
+            gracefulDrainMicros <- o .:? "graceful-drain-micros"
+            return KeterConfig
+                { kconfigDir = root
+                , kconfigPortPool = portPool
+                , kconfigListeners = listeners
+                , kconfigSetuid = setuid
+                , kconfigBuiltinStanzas = V.empty
+                , kconfigIpFromHeader = ipFromHeader
+                , kconfigExternalHttpPort = externalHttpPort
+                , kconfigExternalHttpsPort = externalHttpsPort
+                , kconfigEnvironment = env
+                , kconfigConnectionTimeBound = connectionTimeBound
+                , kconfigCliPort = cliPort
+                , kconfigUnknownHostResponse = unknownHostResponse
+                , kconfigMissingHostResponse = missingHostResponse
+                , kconfigProxyException = proxyException
+                , kconfigRotateLogs = rotateLogs
+                , kconfigHealthcheckPath = healthcheckPath
+                , kconfigGracefulDrainMicros = gracefulDrainMicros
+                }
 
 -- | Whether we should force redirect to HTTPS routes.
 type RequiresSecure = Bool
